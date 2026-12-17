@@ -1,0 +1,7 @@
+# Compiled files
+minishell
+*.o
+
+# Temporary files
+*.tmp
+
