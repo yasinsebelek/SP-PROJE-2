@@ -6,12 +6,9 @@
 #include <sys/wait.h>
 #include <errno.h>
 
-
 #include "shell.h"
 
-/*
- * Ayrıştırılmış argümanları bellekten temizler.
- */
+
 static void free_arguments(char **argv, int argc)
 {
     for (int i = 0; i < argc; i++)
@@ -19,17 +16,45 @@ static void free_arguments(char **argv, int argc)
         free(argv[i]);
         argv[i] = NULL;
     }
+
+    argv[argc] = NULL;
 }
 
+
 /*
- * Komut satırını argümanlara ayırır.
+ * Reads one input line.
  *
- * Dönüş değerleri:
- *  0  : Boş komut
- *  >0 : Argüman sayısı
- * -1  : Gerçek ayrıştırma hatası
- * -2  : Kapatılmamış tırnak, devam satırı beklenmeli
+ * Returns:
+ *  1: Successful read
+ *  0: EOF
+ * -1: Input line too long
  */
+static int read_input_line(char *buffer, size_t size)
+{
+    if (fgets(buffer, size, stdin) == NULL)
+    {
+        return 0;
+    }
+
+    if (strchr(buffer, '\n') == NULL)
+    {
+        int ch = getchar();
+
+        if (ch != '\n' && ch != EOF)
+        {
+            while ((ch = getchar()) != '\n' && ch != EOF)
+                ;
+
+            return -1;
+        }
+    }
+
+    buffer[strcspn(buffer, "\n")] = '\0';
+
+    return 1;
+}
+
+
 int parse_command(char *input, char **argv)
 {
     char token[MAX_COMMAND_LENGTH];
@@ -46,9 +71,6 @@ int parse_command(char *input, char **argv)
     {
         char current = input[i];
 
-        /*
-         * Tırnak içerisindeysek
-         */
         if (quote != '\0')
         {
             if (current == quote)
@@ -57,19 +79,23 @@ int parse_command(char *input, char **argv)
             }
             else
             {
+                if (token_len >= sizeof(token) - 1)
+                {
+                    fprintf(stderr, "Error: Token too long\n");
+                    free_arguments(argv, argc);
+                    return -1;
+                }
+
                 token[token_len++] = current;
             }
 
             in_token = 1;
         }
 
-        /*
-         * Tırnak içerisinde değilsek
-         */
         else
         {
             /*
-             * Tek veya çift tırnak başladı
+             * Single or double quote started.
              */
             if (current == '\'' || current == '"')
             {
@@ -78,7 +104,7 @@ int parse_command(char *input, char **argv)
             }
 
             /*
-             * Boşluk karakteri
+             * Whitespace character.
              */
             else if (isspace((unsigned char)current))
             {
@@ -112,10 +138,17 @@ int parse_command(char *input, char **argv)
             }
 
             /*
-             * Normal karakter
+             * Normal character.
              */
             else
             {
+                if (token_len >= sizeof(token) - 1)
+                {
+                    fprintf(stderr, "Error: Token too long\n");
+                    free_arguments(argv, argc);
+                    return -1;
+                }
+
                 token[token_len++] = current;
                 in_token = 1;
             }
@@ -125,7 +158,7 @@ int parse_command(char *input, char **argv)
     }
 
     /*
-     * Tırnak hâlâ açıksa devam satırı beklenmeli.
+     * Check for unclosed quotes.
      */
     if (quote != '\0')
     {
@@ -134,7 +167,7 @@ int parse_command(char *input, char **argv)
     }
 
     /*
-     * Son token varsa argv'ye ekle.
+     * Add the last token.
      */
     if (in_token)
     {
@@ -161,17 +194,12 @@ int parse_command(char *input, char **argv)
         argc++;
     }
 
-    /*
-     * Argüman listesinin sonu.
-     */
     argv[argc] = NULL;
 
     return argc;
 }
 
-/*
- * Mini-shell ana döngüsü.
- */
+
 void shell_run(void)
 {
     char command[MAX_COMMAND_LENGTH];
@@ -186,46 +214,67 @@ void shell_run(void)
         printf("minishell> ");
         fflush(stdout);
 
-        if (fgets(line, sizeof(line), stdin) == NULL)
+        /*
+         * Read the first input line.
+         */
+        int input_status = read_input_line(line, sizeof(line));
+
+        if (input_status == 0)
         {
             break;
         }
 
-        line[strcspn(line, "\n")] = '\0';
+        if (input_status == -1)
+        {
+            fprintf(stderr, "Error: Input line too long\n");
+            continue;
+        }
 
         snprintf(command, sizeof(command), "%s", line);
 
         int argc = parse_command(command, argv);
 
         /*
-         * Tırnak kapanmamışsa yeni satır bekle.
+         * Handle multiline commands.
          */
         while (argc == -2)
         {
             printf("> ");
             fflush(stdout);
 
-            if (fgets(line, sizeof(line), stdin) == NULL)
+            input_status = read_input_line(line, sizeof(line));
+
+            if (input_status == 0)
             {
                 return;
             }
 
-            line[strcspn(line, "\n")] = '\0';
+            if (input_status == -1)
+            {
+                fprintf(stderr, "Error: Input line too long\n");
+                argc = -1;
+                break;
+            }
 
             size_t command_len = strlen(command);
             size_t line_len = strlen(line);
 
             /*
-             * Komut uzunluğu kontrolü.
+             * Check available space before appending.
+             *
+             * Required space:
+             * command + newline + new line + null terminator
              */
-            if (command_len + line_len + 2 > sizeof(command))
+            if (command_len >= sizeof(command) - 1 ||
+                line_len > sizeof(command) - command_len - 2)
             {
                 fprintf(stderr, "Error: Command too long\n");
+                argc = -1;
                 break;
             }
 
             /*
-             * Yeni satırı mevcut komuta ekle.
+             * Append the new line.
              */
             command[command_len] = '\n';
             command[command_len + 1] = '\0';
@@ -245,7 +294,7 @@ void shell_run(void)
             continue;
         }
 
-	execute_command(argv);
+        execute_command(argv);
 
         free_arguments(argv, argc);
     }
@@ -268,7 +317,7 @@ void execute_command(char **argv)
 
         execvp(argv[0], argv);
 
-        // execvp başarısız olursa buraya gelir.
+        // execvp fails, execution continues here.
         perror("execvp");
         _exit(127);
     }
