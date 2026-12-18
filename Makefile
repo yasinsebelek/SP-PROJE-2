@@ -2,7 +2,7 @@ CC = gcc
 CFLAGS = -Wall -Wextra -Wpedantic -Iinclude
 
 TARGET = minishell
-SOURCES = src/main.c src/shell.c
+SOURCES = src/main.c src/shell.c src/redirection.c
 
 all: $(TARGET)
 
@@ -14,3 +14,5 @@ run: $(TARGET)
 
 clean:
 	rm -f $(TARGET)
+
+.PHONY: all run clean
