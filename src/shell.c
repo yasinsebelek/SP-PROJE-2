@@ -60,7 +60,7 @@ int parse_command(char *input, char **argv)
     char token[MAX_COMMAND_LENGTH];
 
     int argc = 0;
-    int token_len = 0;
+    size_t token_len = 0;
 
     char quote = '\0';
     int in_token = 0;
