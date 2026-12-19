@@ -1,3 +1,6 @@
+/*
+ * manual.c - Built-in Unix-style manual pages for custom commands, with man(1) fallback.
+ */
 #include <errno.h>
 #include <stdio.h>
 #include <string.h>
@@ -223,6 +226,7 @@ static void print_manual_page(const ManualEntry *m)
     printf("%s\n", m->examples);
 }
 
+/* Prints built-in manual index or page; delegates unknown topics to system man(1). */
 int cmd_man(int argc, char *const *argv)
 {
     if (argc == 1) {
@@ -239,7 +243,6 @@ int cmd_man(int argc, char *const *argv)
         }
     }
 
-    /* Not a custom minishell command: hand off to the system man(1) inside this child. */
     execvp("man", argv);
     if (errno == ENOENT) {
         fprintf(stderr, "minishell: man: system 'man' command not found\n");

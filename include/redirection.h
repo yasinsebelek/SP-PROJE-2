@@ -1,3 +1,6 @@
+/*
+ * redirection.h - File descriptor redirection types and execution interface.
+ */
 #ifndef REDIRECTION_H
 #define REDIRECTION_H
 
@@ -5,13 +8,15 @@
 
 #define MAX_REDIRECTIONS 64
 
+/* Supported POSIX redirection operations. */
 typedef enum {
-    REDIR_IN,         /* < file, N< file    */
-    REDIR_OUT_TRUNC,  /* > file, N> file    */
-    REDIR_OUT_APPEND, /* >> file, N>> file  */
-    REDIR_DUP_FD      /* 2>&1, M>&N         */
+    REDIR_IN,         /* Open file for reading on src_fd (<, N<) */
+    REDIR_OUT_TRUNC,  /* Open/truncate file for writing on src_fd (>, N>) */
+    REDIR_OUT_APPEND, /* Open/append file for writing on src_fd (>>, N>>) */
+    REDIR_DUP_FD      /* Duplicate target_fd onto src_fd (2>&1, M>&N) */
 } RedirType;
 
+/* Parsed redirection entry applied in left-to-right order. */
 typedef struct {
     RedirType type;
     int src_fd;
@@ -19,42 +24,29 @@ typedef struct {
     char *filename;
 } Redirection;
 
+/* Backup record used to restore parent FDs after redirected shell built-ins. */
 typedef struct {
     int orig_fd;
     int backup_fd;
     int was_open;
 } SavedFd;
 
-/*
- * Separates redirection operators and targets from command arguments.
- * Populates argv (NULL-terminated) and redirs in left-to-right order.
- * Returns argc (>= 0) on success, or -1 on syntax/resource error.
- */
+/* Separates redirections from command arguments; returns argc or -1 on error. */
 int extract_redirections(const Token *tokens, int token_count,
                          char **argv, int max_args, int *argc_out,
                          Redirection *redirs, int max_redirs, int *redir_count_out);
 
-/*
- * Applies all redirections in left-to-right order.
- * Returns 0 on success, -1 on error (descriptive message printed to stderr).
- */
+/* Applies redirections left-to-right using open(), dup2(), and close(). */
 int apply_redirections(const Redirection *redirs, int count);
 
-/*
- * Saves original file descriptors that would be affected by redirs (for parent built-ins).
- * Returns number of saved entries (>= 0) on success, -1 on error.
- */
+/* Saves parent FDs that will be modified by redirs; returns count or -1. */
 int save_redirection_fds(const Redirection *redirs, int count,
                          SavedFd *saved, int max_saved);
 
-/*
- * Restores file descriptors previously saved by save_redirection_fds().
- */
+/* Restores previously saved parent FDs and closes backup descriptors. */
 void restore_redirection_fds(SavedFd *saved, int saved_count);
 
-/*
- * Releases heap-allocated filenames in a Redirection array.
- */
+/* Frees dynamically allocated filenames in a redirection array. */
 void free_redirections(Redirection *redirs, int count);
 
 #endif

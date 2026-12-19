@@ -1,0 +1,5 @@
+a_script.sh*
+b_subdir/
+c_regular.txt
+d_symlink@
+e_dirlink@

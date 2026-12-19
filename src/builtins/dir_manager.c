@@ -1,3 +1,6 @@
+/*
+ * dir_manager.c - Directory listing (myls -F) and recursive inode-tracked logical size (mydu [-n]).
+ */
 #include <dirent.h>
 #include <errno.h>
 #include <stdio.h>
@@ -6,10 +9,6 @@
 #include <sys/stat.h>
 #include <sys/types.h>
 #include "dir_manager.h"
-
-/* ============================================================================
- * Shared Helpers
- * ============================================================================ */
 
 static char *dup_string(const char *src)
 {
@@ -23,6 +22,7 @@ static char *dup_string(const char *src)
     return copy;
 }
 
+/* Safely joins dir and entry name with a single '/' separator into heap memory. */
 static char *join_path(const char *dir, const char *name)
 {
     size_t dir_len = strlen(dir);
@@ -47,10 +47,6 @@ static char *join_path(const char *dir, const char *name)
     return path;
 }
 
-/* ============================================================================
- * myls -F [directory]
- * ============================================================================ */
-
 typedef struct {
     char *name;
     char suffix;
@@ -63,6 +59,7 @@ static int compare_ls_entries(const void *a, const void *b)
     return strcmp(ea->name, eb->name);
 }
 
+/* Maps st_mode to -F suffix: '/' directory, '@' symlink, '*' executable regular file. */
 static char classify_suffix(mode_t mode)
 {
     if (S_ISDIR(mode)) {
@@ -85,6 +82,7 @@ static void free_ls_entries(LsEntry *entries, size_t count)
     free(entries);
 }
 
+/* Lists directory entries sorted alphabetically; uses lstat() so symlinks show '@'. */
 int cmd_myls(int argc, char *const *argv)
 {
     int classify = 0;
@@ -151,7 +149,8 @@ int cmd_myls(int argc, char *const *argv)
             }
 
             struct stat st;
-            /* Use lstat() so symbolic links are identified directly without following targets. */
+
+            /* Use lstat() rather than stat() so symbolic links are not dereferenced. */
             if (lstat(full_path, &st) == -1) {
                 fprintf(stderr, "minishell: myls: lstat %s: %s\n",
                         full_path, strerror(errno));
@@ -174,7 +173,6 @@ int cmd_myls(int argc, char *const *argv)
             capacity = new_cap;
         }
 
-        /* Copy d_name because readdir()'s internal buffer is overwritten on subsequent calls. */
         entries[count].name = dup_string(de->d_name);
         if (entries[count].name == NULL) {
             had_error = 1;
@@ -206,10 +204,7 @@ int cmd_myls(int argc, char *const *argv)
     return had_error ? 1 : 0;
 }
 
-/* ============================================================================
- * Inode Hash Set for (st_dev, st_ino) Tracking
- * ============================================================================ */
-
+/* Open-addressing hash set storing unique (st_dev, st_ino) pairs in O(1) average time. */
 typedef struct {
     dev_t dev;
     ino_t ino;
@@ -279,13 +274,7 @@ static int inode_set_grow(InodeSet *set)
     return 0;
 }
 
-/*
- * Inserts (dev, ino) if not already present.
- * Returns:
- *   1  : newly inserted (not seen before)
- *   0  : already present (duplicate hard link or visited directory)
- *  -1  : memory allocation error
- */
+/* Inserts (dev, ino); returns 1 if newly added, 0 if already seen, -1 on error. */
 static int inode_set_insert(InodeSet *set, dev_t dev, ino_t ino)
 {
     if ((set->count + 1) * 10 >= set->capacity * 7) {
@@ -311,10 +300,7 @@ static int inode_set_insert(InodeSet *set, dev_t dev, ino_t ino)
     return 1;
 }
 
-/* ============================================================================
- * Directory Stack (keeps at most 1 open DIR* stream at any depth)
- * ============================================================================ */
-
+/* Explicit stack of pending subdirectory paths (keeps at most 1 open DIR* stream). */
 typedef struct {
     char **paths;
     size_t count;
@@ -358,10 +344,6 @@ static char *path_stack_pop(PathStack *stack)
     return stack->paths[--stack->count];
 }
 
-/* ============================================================================
- * mydu [-n] [directory]
- * ============================================================================ */
-
 static void print_du_summary(unsigned long long total_bytes,
                              unsigned long long file_count,
                              unsigned long long dir_count,
@@ -384,6 +366,7 @@ static void print_du_summary(unsigned long long total_bytes,
            track_hardlinks ? "enabled" : "disabled");
 }
 
+/* Traverses directory tree summing logical st_size; -n disables hard-link deduplication. */
 int cmd_mydu(int argc, char *const *argv)
 {
     int track_hardlinks = 1;
@@ -419,7 +402,7 @@ int cmd_mydu(int argc, char *const *argv)
     }
 
     if (!S_ISDIR(root_st.st_mode)) {
-        /* Symbolic links and special files are not followed or counted as regular files. */
+
         print_du_summary(0, 0, 0, 0, track_hardlinks);
         return 0;
     }
@@ -491,7 +474,7 @@ int cmd_mydu(int argc, char *const *argv)
             }
 
             struct stat st;
-            /* Use lstat() so symbolic links are never followed into directory cycles. */
+
             if (lstat(entry_path, &st) == -1) {
                 fprintf(stderr, "minishell: mydu: lstat %s: %s\n",
                         entry_path, strerror(errno));
@@ -517,10 +500,11 @@ int cmd_mydu(int argc, char *const *argv)
                     file_count++;
                 }
                 free(entry_path);
+            /* Push subdirectories to visit after closedir() to bound open DIR* streams. */
             } else if (S_ISDIR(st.st_mode)) {
                 int ins = inode_set_insert(&visited_dirs, st.st_dev, st.st_ino);
                 if (ins == 1) {
-                    /* Defer descending until after closedir(dir) so open DIR* count stays <= 1. */
+
                     if (path_stack_push(&dir_stack, entry_path) == -1) {
                         error_count++;
                     }

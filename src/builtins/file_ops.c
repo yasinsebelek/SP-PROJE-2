@@ -1,3 +1,6 @@
+/*
+ * file_ops.c - Built-ins for link, symlink, readlink, chmod, umask, and unlink.
+ */
 #include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -6,10 +9,7 @@
 #include <unistd.h>
 #include "file_ops.h"
 
-/*
- * Parses an octal permission/mask string (e.g., "0644", "755", "0027").
- * Returns 0 on success (storing result in *out_mode), -1 on invalid input.
- */
+/* Strictly parses an octal permission/mask string (digits 0..7 up to max_val). */
 static int parse_octal_mode(const char *str, mode_t max_val, mode_t *out_mode)
 {
     unsigned long val = 0;
@@ -32,6 +32,7 @@ static int parse_octal_mode(const char *str, mode_t max_val, mode_t *out_mode)
     return 0;
 }
 
+/* Creates a hard link using link(). */
 int cmd_mylink(int argc, char *const *argv)
 {
     if (argc != 3) {
@@ -48,6 +49,7 @@ int cmd_mylink(int argc, char *const *argv)
     return 0;
 }
 
+/* Creates a symbolic link using symlink(). */
 int cmd_mysymlink(int argc, char *const *argv)
 {
     if (argc != 3) {
@@ -64,6 +66,7 @@ int cmd_mysymlink(int argc, char *const *argv)
     return 0;
 }
 
+/* Reads a symbolic link target with readlink(), growing buffer dynamically and NUL-terminating. */
 int cmd_myreadlink(int argc, char *const *argv)
 {
     if (argc != 2) {
@@ -87,7 +90,6 @@ int cmd_myreadlink(int argc, char *const *argv)
             return 1;
         }
 
-        /* readlink() does not NUL-terminate; if n == capacity, target may be truncated. */
         if ((size_t)n < capacity) {
             buf[n] = '\0';
             printf("%s\n", buf);
@@ -107,6 +109,7 @@ int cmd_myreadlink(int argc, char *const *argv)
     }
 }
 
+/* Changes permission bits of a file using chmod(). */
 int cmd_mychmod(int argc, char *const *argv)
 {
     if (argc != 3) {
@@ -128,6 +131,7 @@ int cmd_mychmod(int argc, char *const *argv)
     return 0;
 }
 
+/* Displays or sets the parent shell umask and prints effective creation permissions. */
 int cmd_myumask(int argc, char *const *argv)
 {
     if (argc > 2) {
@@ -160,6 +164,7 @@ int cmd_myumask(int argc, char *const *argv)
     return 0;
 }
 
+/* Removes a directory entry using unlink(). */
 int cmd_myunlink(int argc, char *const *argv)
 {
     if (argc != 2) {

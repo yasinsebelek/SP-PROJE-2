@@ -1,9 +1,13 @@
+/*
+ * tokenizer.c - Quote-aware lexical scanner producing Token arrays and has_redir flag.
+ */
 #include <ctype.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include "tokenizer.h"
 
+/* Frees all token strings in the array. */
 void free_tokens(Token *tokens, int count)
 {
     for (int i = 0; i < count; i++) {
@@ -12,6 +16,7 @@ void free_tokens(Token *tokens, int count)
     }
 }
 
+/* Allocates a copy of src[0..len-1] and appends it to the token array. */
 static int push_token(Token *tokens, int *count, TokenType type,
                       const char *src, size_t len,
                       int quoted, int space_before)
@@ -38,9 +43,10 @@ static int push_token(Token *tokens, int *count, TokenType type,
     return 0;
 }
 
+/* Splits input on whitespace, quotes, and unquoted redirection operators (<, >, >>, >&). */
 int tokenize_input(const char *input, Token *tokens, int *has_redir)
 {
-    /* No single token can exceed the length of the entire input string. */
+
     char *buf = malloc(strlen(input) + 1);
     size_t buf_len = 0;
     int count = 0;

@@ -1,3 +1,6 @@
+/*
+ * shell.c - Interactive/piped REPL loop, dynamic line reading, and multi-line quote handling.
+ */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -9,14 +12,7 @@
 
 #define INITIAL_LINE_CAPACITY 1024
 
-/*
- * Reads a full line from non-interactive stdin (pipe/file), starting at
- * INITIAL_LINE_CAPACITY (1024 bytes) and doubling with realloc() if needed.
- * Returns:
- *   1  : line read successfully (caller must free *out_line)
- *   0  : EOF reached with no characters read (*out_line is NULL)
- *  -1  : memory allocation error (*out_line is NULL)
- */
+/* Reads a full line from non-interactive stdin, growing via realloc() from 1024 B. */
 static int read_input_line(char **out_line)
 {
     size_t capacity = INITIAL_LINE_CAPACITY;
@@ -46,13 +42,14 @@ static int read_input_line(char **out_line)
 
         if (len + 1 >= capacity) {
             size_t new_capacity = capacity * 2;
+            /* Use a temporary pointer so buffer is not leaked if realloc() fails. */
             char *grown = realloc(buffer, new_capacity);
             if (grown == NULL) {
                 int ch;
                 perror("minishell: realloc");
                 free(buffer);
                 while ((ch = getchar()) != '\n' && ch != EOF) {
-                    /* Discard remaining characters on allocation failure. */
+
                 }
                 return -1;
             }
@@ -65,6 +62,7 @@ static int read_input_line(char **out_line)
     return 1;
 }
 
+/* Selects termios line editor for terminals or dynamic fgets() for pipes/files. */
 static int read_next_line(int interactive, const char *prompt, char **out_line)
 {
     if (interactive) {
@@ -73,6 +71,7 @@ static int read_next_line(int interactive, const char *prompt, char **out_line)
     return read_input_line(out_line);
 }
 
+/* Appends a continuation line separated by '\n' for multi-line quoted commands. */
 static int append_continuation_line(char **command, const char *line)
 {
     size_t cmd_len = strlen(*command);
@@ -89,6 +88,7 @@ static int append_continuation_line(char **command, const char *line)
     return 0;
 }
 
+/* Main shell loop: read input, parse into Command, execute, and free resources. */
 void shell_run(void)
 {
     Command cmd;

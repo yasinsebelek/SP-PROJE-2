@@ -1,11 +1,10 @@
+/*
+ * manual.h - Built-in manual pages with fallback to system man(1).
+ */
 #ifndef MANUAL_H
 #define MANUAL_H
 
-/*
- * Built-in: man [command]
- * Displays built-in manual pages for custom minishell commands.
- * Delegates all other commands (e.g., `man ls`, `man 2 open`) to the system `man`.
- */
+/* Displays built-in documentation for custom commands or delegates to man(1). */
 int cmd_man(int argc, char *const *argv);
 
 #endif

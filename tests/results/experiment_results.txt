@@ -1,19 +1,13 @@
 ========================================================================
   SYSTEM PROGRAMMING PROJECT 2 — EXPERIMENTAL RESULTS (E1 - E4)
 ========================================================================
-Date: Sat Dec 19 01:13:02 PM +03 2026
+Date: 19 Ara 2026 Cmt +03 15:43:54
 
 --- Experimental Environment ---
-OS / Kernel : Linux yasin-linux 7.0.0-48-generic #48-Ubuntu SMP PREEMPT_DYNAMIC Wed Dec  2 13:43:35 UTC 2026 aarch64 GNU/Linux
-PRETTY_NAME="Ubuntu 26.04.1 LTS"
-VERSION="26.04.1 LTS (Resolute Raccoon)"
-Architecture:                            aarch64
-CPU(s):                                  4
-Model name:                              -
-NUMA node0 CPU(s):                       0-3
-Memory      : 3.3Gi
-Compiler    : gcc (Ubuntu 15.2.0-16ubuntu1) 15.2.0
-Filesystem  : tmpfs          tmpfs   1730904     8   1730896   1% /tmp
+OS / Kernel : Darwin Yasin-MacBook-Air.local 27.2.0 Darwin Kernel Version 27.2.0: Wed Oct 14 23:48:16 PDT 2026; root:xnu-13432.41.4~25/RELEASE_ARM64_T8112 arm64
+CPU         : Apple M2
+Compiler    : Apple clang version 21.0.0 (clang-2100.4.1.1)
+Filesystem  : 
 Timing Tool : bash builtin time with TIMEFORMAT='real %3R / user %3U / sys %3S' (1 ms resolution; covers process launch, copy, explicit fflush(), and fclose()/close())
 LC_NUMERIC  : C (dot decimal separator)
 
@@ -34,11 +28,11 @@ cmd 9> fd9.txt                       |                 |                 | FD9_O
 ========================================================================
 Scenario                 |  Files |   Dirs | Errors |   Real1 |   Real2 |   Real3 | Mean(s) | User(s) |  Sys(s)
 ------------------------------------------------------------------------------------------------------------------------
-200 files, depth 5       |    200 |      5 |      0 |   0.001 |   0.001 |   0.001 |   0.001 |   0.000 |   0.000
-1000 files, depth 10     |   1000 |     10 |      0 |   0.001 |   0.001 |   0.001 |   0.001 |   0.001 |   0.000
-5000 files, depth 20     |   5000 |     20 |      0 |   0.004 |   0.004 |   0.004 |   0.004 |   0.001 |   0.002
-5000 files, depth 100    |   5000 |    100 |      0 |   0.007 |   0.007 |   0.007 |   0.007 |   0.001 |   0.005
-1000 files + 2 perm err  |   1000 |     12 |      2 |   0.001 |   0.001 |   0.001 |   0.001 |   0.001 |   0.000
+200 files, depth 5       |    200 |      5 |      0 |   0.004 |   0.004 |   0.003 |   0.004 |   0.001 |   0.002
+1000 files, depth 10     |   1000 |     10 |      0 |   0.005 |   0.005 |   0.005 |   0.005 |   0.001 |   0.003
+5000 files, depth 20     |   5000 |     20 |      0 |   0.011 |   0.011 |   0.012 |   0.011 |   0.002 |   0.009
+5000 files, depth 100    |   5000 |    100 |      0 |   0.020 |   0.021 |   0.021 |   0.021 |   0.002 |   0.017
+1000 files + 2 perm err  |   1000 |     12 |      2 |   0.007 |   0.005 |   0.006 |   0.006 |   0.001 |   0.004
 
 ========================================================================
   EXPERIMENT E3 — Hard-Link Inode Tracking Effect (RQ3 & H3)
@@ -61,14 +55,14 @@ Measurement covers: process launch + copy + explicit fflush() + fclose()/close()
 
 Method / Buffer          |  Real 1 |  Real 2 |  Real 3 | RealMean | UserMean |  SysMean | Verify
 --------------------------------------------------------------------------------------------------------
-read/write - 1 byte      |   8.300 |   8.406 |   8.958 |    8.555 |    1.546 |    7.008 | PASS
-read/write - 128 B       |   0.072 |   0.081 |   0.076 |    0.076 |    0.010 |    0.067 | PASS
-read/write - 1 KiB       |   0.014 |   0.014 |   0.014 |    0.014 |    0.002 |    0.012 | PASS
-read/write - 8 KiB       |   0.007 |   0.006 |   0.006 |    0.006 |    0.001 |    0.006 | PASS
-read/write - 64 KiB      |   0.006 |   0.005 |   0.005 |    0.005 |    0.000 |    0.005 | PASS
-fgetc/fputc - char       |   0.076 |   0.078 |   0.078 |    0.077 |    0.073 |    0.004 | PASS
-fread/fwrite - 128 B     |   0.009 |   0.009 |   0.009 |    0.009 |    0.003 |    0.006 | PASS
-fread/fwrite - 1 KiB     |   0.007 |   0.008 |   0.008 |    0.008 |    0.001 |    0.006 | PASS
-fread/fwrite - 8 KiB     |   0.006 |   0.007 |   0.006 |    0.006 |    0.002 |    0.005 | PASS
-fread/fwrite - 64 KiB    |   0.005 |   0.006 |   0.005 |    0.005 |    0.000 |    0.005 | PASS
+read/write - 1 byte      |  46.687 |  46.139 |  45.550 |   46.125 |    3.235 |   42.565 | PASS
+read/write - 128 B       |   0.366 |   0.373 |   0.365 |    0.368 |    0.025 |    0.340 | PASS
+read/write - 1 KiB       |   0.062 |   0.064 |   0.060 |    0.062 |    0.004 |    0.056 | PASS
+read/write - 8 KiB       |   0.017 |   0.018 |   0.018 |    0.018 |    0.001 |    0.015 | PASS
+read/write - 64 KiB      |   0.009 |   0.009 |   0.010 |    0.009 |    0.001 |    0.007 | PASS
+fgetc/fputc - char       |   1.171 |   1.171 |   1.166 |    1.169 |    1.132 |    0.035 | PASS
+fread/fwrite - 128 B     |   0.040 |   0.040 |   0.040 |    0.040 |    0.014 |    0.025 | PASS
+fread/fwrite - 1 KiB     |   0.030 |   0.030 |   0.030 |    0.030 |    0.004 |    0.025 | PASS
+fread/fwrite - 8 KiB     |   0.018 |   0.018 |   0.019 |    0.018 |    0.002 |    0.015 | PASS
+fread/fwrite - 64 KiB    |   0.008 |   0.010 |   0.010 |    0.009 |    0.001 |    0.007 | PASS
 

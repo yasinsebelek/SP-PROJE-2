@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Automated Test Suite for Custom Mini-Shell and File System Analysis Tool
+# Uses fixture inputs from tests/testdata/ and reference outputs from tests/expected/.
 # Runs strictly inside a temporary directory without modifying existing user files
 # or requiring root privileges (PDF Section 7 & 7.1).
 
@@ -9,6 +10,8 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 MINISHELL="$PROJECT_DIR/minishell"
 UNLINK_SRC="$SCRIPT_DIR/test_unlink_open.c"
+TESTDATA_DIR="$SCRIPT_DIR/testdata"
+EXPECTED_DIR="$SCRIPT_DIR/expected"
 
 PASS_COUNT=0
 FAIL_COUNT=0
@@ -69,35 +72,30 @@ else
 fi
 
 # ----------------------------------------------------------------------------
-# Scenario 2: Writing (>) and appending (>>) to a file
+# Scenario 2: Writing (>) and appending (>>) to a file (vs expected/redirection_append.txt)
 # ----------------------------------------------------------------------------
 run_shell $'echo test > out.txt\necho more >> out.txt' "$TMPDIR_WORK/t2.out" "$TMPDIR_WORK/t2.err"
-expected_t2=$'test\nmore'
-if [[ -f "$TMPDIR_WORK/out.txt" && "$(cat "$TMPDIR_WORK/out.txt")" == "$expected_t2" && ! -s "$TMPDIR_WORK/t2.err" ]]; then
+if [[ -f "$TMPDIR_WORK/out.txt" ]] && cmp -s "$EXPECTED_DIR/redirection_append.txt" "$TMPDIR_WORK/out.txt" && [[ ! -s "$TMPDIR_WORK/t2.err" ]]; then
     pass "2. Output redirection (>) and append (>>)"
 else
-    fail "2. Output redirection (>) and append (>>)" "out.txt='$(cat "$TMPDIR_WORK/out.txt" 2>/dev/null)'"
+    fail "2. Output redirection (>) and append (>>)" "out.txt did not match expected/redirection_append.txt"
 fi
 
 # ----------------------------------------------------------------------------
-# Scenario 3: Standard input redirection (<)
+# Scenario 3: Standard input redirection (<) using testdata/input.txt
 # ----------------------------------------------------------------------------
-printf 'line_from_input\nsecond_line\n' > "$TMPDIR_WORK/input.txt"
+cp "$TESTDATA_DIR/input.txt" "$TMPDIR_WORK/input.txt"
 run_shell "cat < input.txt" "$TMPDIR_WORK/t3.out" "$TMPDIR_WORK/t3.err"
-if cmp -s "$TMPDIR_WORK/input.txt" "$TMPDIR_WORK/t3.out" && [[ ! -s "$TMPDIR_WORK/t3.err" ]]; then
+if cmp -s "$TESTDATA_DIR/input.txt" "$TMPDIR_WORK/t3.out" && [[ ! -s "$TMPDIR_WORK/t3.err" ]]; then
     pass "3. Standard input redirection (<)"
 else
-    fail "3. Standard input redirection (<)" "stdout did not match input.txt"
+    fail "3. Standard input redirection (<)" "stdout did not match testdata/input.txt"
 fi
 
 # ----------------------------------------------------------------------------
-# Scenario 4: Redirection order (> file 2>&1 vs 2>&1 > file)
+# Scenario 4: Redirection order (> file 2>&1 vs 2>&1 > file) using testdata/emit_both.sh
 # ----------------------------------------------------------------------------
-cat > "$TMPDIR_WORK/emit_both.sh" <<'EOF'
-#!/bin/sh
-echo "OUT_LINE"
-echo "ERR_LINE" >&2
-EOF
+cp "$TESTDATA_DIR/emit_both.sh" "$TMPDIR_WORK/emit_both.sh"
 chmod 0755 "$TMPDIR_WORK/emit_both.sh"
 
 run_shell "./emit_both.sh > both.txt 2>&1" "$TMPDIR_WORK/t4a.out" "$TMPDIR_WORK/t4a.err"
@@ -105,9 +103,9 @@ run_shell "./emit_both.sh 2>&1 > only_out.txt" "$TMPDIR_WORK/t4b.out" "$TMPDIR_W
 
 ok4=1
 if [[ -s "$TMPDIR_WORK/t4a.out" || -s "$TMPDIR_WORK/t4a.err" ]]; then ok4=0; fi
-if ! grep -q "OUT_LINE" "$TMPDIR_WORK/both.txt" || ! grep -q "ERR_LINE" "$TMPDIR_WORK/both.txt"; then ok4=0; fi
-if [[ "$(cat "$TMPDIR_WORK/t4b.out")" != "ERR_LINE" || -s "$TMPDIR_WORK/t4b.err" ]]; then ok4=0; fi
-if [[ "$(cat "$TMPDIR_WORK/only_out.txt")" != "OUT_LINE" ]]; then ok4=0; fi
+if ! cmp -s "$EXPECTED_DIR/e1_both.txt" "$TMPDIR_WORK/both.txt"; then ok4=0; fi
+if ! cmp -s "$EXPECTED_DIR/e1_only_err.txt" "$TMPDIR_WORK/t4b.out" || [[ -s "$TMPDIR_WORK/t4b.err" ]]; then ok4=0; fi
+if ! cmp -s "$EXPECTED_DIR/e1_only_out.txt" "$TMPDIR_WORK/only_out.txt"; then ok4=0; fi
 
 if [[ "$ok4" -eq 1 ]]; then
     pass "4. Redirection order (> file 2>&1 vs 2>&1 > file)"
@@ -126,7 +124,7 @@ else
 fi
 
 # ----------------------------------------------------------------------------
-# Scenario 6: myls -F classification (regular, dir /, symlink @, exec *)
+# Scenario 6: myls -F classification (vs expected/myls_F.txt)
 # ----------------------------------------------------------------------------
 mkdir -p "$TMPDIR_WORK/ls_test/b_subdir"
 printf 'hello' > "$TMPDIR_WORK/ls_test/c_regular.txt"
@@ -136,11 +134,10 @@ ln -s c_regular.txt "$TMPDIR_WORK/ls_test/d_symlink"
 ln -s b_subdir "$TMPDIR_WORK/ls_test/e_dirlink"
 
 run_shell "myls -F ls_test" "$TMPDIR_WORK/t6.out" "$TMPDIR_WORK/t6.err"
-expected_t6=$'a_script.sh*\nb_subdir/\nc_regular.txt\nd_symlink@\ne_dirlink@'
-if [[ "$(cat "$TMPDIR_WORK/t6.out")" == "$expected_t6" && ! -s "$TMPDIR_WORK/t6.err" ]]; then
+if cmp -s "$EXPECTED_DIR/myls_F.txt" "$TMPDIR_WORK/t6.out" && [[ ! -s "$TMPDIR_WORK/t6.err" ]]; then
     pass "6. myls -F file-type classification and sorting"
 else
-    fail "6. myls -F file-type classification and sorting" "got='$(cat "$TMPDIR_WORK/t6.out")'"
+    fail "6. myls -F file-type classification and sorting" "output did not match expected/myls_F.txt"
 fi
 
 # ----------------------------------------------------------------------------
@@ -165,14 +162,14 @@ fi
 # ----------------------------------------------------------------------------
 # Scenario 8: mylink, mysymlink, myreadlink, mychmod, myumask, myunlink
 # ----------------------------------------------------------------------------
-printf 'link_payload\n' > "$TMPDIR_WORK/orig_file.txt"
+cp "$TESTDATA_DIR/sample_link.txt" "$TMPDIR_WORK/orig_file.txt"
 run_shell $'mylink orig_file.txt hard_file.txt\nmysymlink orig_file.txt sym_file.txt\nmyreadlink sym_file.txt\nmychmod 0750 orig_file.txt\nmyumask 0077\ntouch umask_file.txt\nmyunlink orig_file.txt' "$TMPDIR_WORK/t8.out" "$TMPDIR_WORK/t8.err"
 
 ok8=1
 if ! grep -q "^orig_file.txt$" "$TMPDIR_WORK/t8.out"; then ok8=0; fi
 if [[ -e "$TMPDIR_WORK/orig_file.txt" ]]; then ok8=0; fi
-if [[ "$(cat "$TMPDIR_WORK/hard_file.txt" 2>/dev/null)" != "link_payload" ]]; then ok8=0; fi
-# Check permissions (portable across GNU stat and BSD stat)
+if ! cmp -s "$TESTDATA_DIR/sample_link.txt" "$TMPDIR_WORK/hard_file.txt"; then ok8=0; fi
+
 get_octal_mode() {
     if stat -c "%a" "$1" 2>/dev/null; then
         return 0

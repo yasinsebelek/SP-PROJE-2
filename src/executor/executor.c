@@ -1,3 +1,6 @@
+/*
+ * executor.c - Three-way command execution (parent built-in, child built-in, external execvp).
+ */
 #include <errno.h>
 #include <stdio.h>
 #include <string.h>
@@ -7,6 +10,7 @@
 #include "builtins.h"
 #include "redirection.h"
 
+/* Waits for child completion, retrying on EINTR to avoid zombie processes. */
 static void wait_for_child(pid_t pid)
 {
     int status;
@@ -19,6 +23,7 @@ static void wait_for_child(pid_t pid)
     }
 }
 
+/* Runs state-changing built-ins in parent, saving/restoring FDs if redirected. */
 static int execute_shell_builtin(const Command *cmd)
 {
     SavedFd saved[MAX_REDIRECTIONS];
@@ -50,9 +55,10 @@ static int execute_shell_builtin(const Command *cmd)
     return should_exit;
 }
 
+/* Runs project built-ins in a child process; flushes stdio before fork and before _exit. */
 static void execute_project_builtin(const Command *cmd)
 {
-    /* Flush stdio buffers before fork so buffered parent output is not duplicated. */
+
     fflush(NULL);
 
     pid_t pid = fork();
@@ -77,6 +83,7 @@ static void execute_project_builtin(const Command *cmd)
     wait_for_child(pid);
 }
 
+/* Runs external commands in a child process with redirections applied before execvp(). */
 static void execute_external(const Command *cmd)
 {
     fflush(NULL);
@@ -106,6 +113,7 @@ static void execute_external(const Command *cmd)
     wait_for_child(pid);
 }
 
+/* Dispatches cmd according to CommandType; returns 1 when shell should exit. */
 int execute_command(const Command *cmd)
 {
     if (is_shell_builtin(cmd->type)) {

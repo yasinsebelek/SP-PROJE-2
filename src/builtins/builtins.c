@@ -1,3 +1,6 @@
+/*
+ * builtins.c - Routes parent shell built-ins and child project built-ins by CommandType.
+ */
 #include <stdio.h>
 #include "builtins.h"
 #include "history.h"
@@ -6,6 +9,7 @@
 #include "file_ops.h"
 #include "benchmark.h"
 
+/* Returns 1 for built-ins that modify parent shell state (cd, exit, myumask, history). */
 int is_shell_builtin(CommandType type)
 {
     return type == CMD_CD ||
@@ -14,6 +18,7 @@ int is_shell_builtin(CommandType type)
            type == CMD_HISTORY;
 }
 
+/* Returns 1 for project built-ins executed inside a forked child process. */
 int is_project_builtin(CommandType type)
 {
     return type == CMD_MAN ||
@@ -27,6 +32,7 @@ int is_project_builtin(CommandType type)
            type == CMD_MYCAT_BENCH;
 }
 
+/* Dispatches a parent-process shell built-in. */
 int run_shell_builtin(const Command *cmd, int *should_exit)
 {
     switch (cmd->type) {
@@ -44,6 +50,7 @@ int run_shell_builtin(const Command *cmd, int *should_exit)
     }
 }
 
+/* Dispatches a child-process project built-in. */
 int run_project_builtin(const Command *cmd)
 {
     switch (cmd->type) {

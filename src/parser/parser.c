@@ -1,9 +1,13 @@
+/*
+ * parser.c - Builds Command structures from tokens and classifies built-in vs external commands.
+ */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include "parser.h"
 #include "tokenizer.h"
 
+/* Frees all arguments and redirection filenames inside cmd. */
 void free_command(Command *cmd)
 {
     for (int i = 0; i < cmd->argc; i++) {
@@ -18,13 +22,13 @@ void free_command(Command *cmd)
     cmd->type = CMD_EXTERNAL;
 }
 
+/* Maps argv[0] to its corresponding CommandType enum value. */
 static CommandType classify_command(const char *name)
 {
     if (name == NULL) {
         return CMD_EXTERNAL;
     }
 
-    /* Shell built-ins (Parent Process) */
     if (strcmp(name, "cd") == 0) {
         return CMD_CD;
     }
@@ -38,7 +42,6 @@ static CommandType classify_command(const char *name)
         return CMD_HISTORY;
     }
 
-    /* Project built-ins (Child Process) */
     if (strcmp(name, "man") == 0) {
         return CMD_MAN;
     }
@@ -70,6 +73,7 @@ static CommandType classify_command(const char *name)
     return CMD_EXTERNAL;
 }
 
+/* Fast path when no redirection exists: transfers token pointers directly into argv. */
 static int copy_tokens_as_args(Token *tokens, int token_count, Command *cmd)
 {
     if (token_count > MAX_ARGS) {
@@ -77,7 +81,6 @@ static int copy_tokens_as_args(Token *tokens, int token_count, Command *cmd)
         return -1;
     }
 
-    /* Transfer ownership directly without re-allocating when no redirection exists. */
     for (int i = 0; i < token_count; i++) {
         cmd->argv[i] = tokens[i].text;
         tokens[i].text = NULL;
@@ -88,6 +91,7 @@ static int copy_tokens_as_args(Token *tokens, int token_count, Command *cmd)
     return cmd->argc;
 }
 
+/* Tokenizes input, separates redirections if present, and classifies cmd->type. */
 int parse_command(const char *input, Command *cmd)
 {
     Token tokens[MAX_TOKENS];
@@ -109,7 +113,7 @@ int parse_command(const char *input, Command *cmd)
     }
 
     if (!has_redir) {
-        /* Fast path: no redirection tokens at all, skip redirection module completely. */
+
         argc = copy_tokens_as_args(tokens, token_count, cmd);
         free_tokens(tokens, token_count);
     } else {

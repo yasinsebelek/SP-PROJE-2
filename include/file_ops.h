@@ -1,22 +1,25 @@
+/*
+ * file_ops.h - POSIX file, link, permission, and mask built-in declarations.
+ */
 #ifndef FILE_OPS_H
 #define FILE_OPS_H
 
-/* Built-in: mylink source target */
+/* Creates a hard link via link(). */
 int cmd_mylink(int argc, char *const *argv);
 
-/* Built-in: mysymlink target link_name */
+/* Creates a symbolic link via symlink(). */
 int cmd_mysymlink(int argc, char *const *argv);
 
-/* Built-in: myreadlink link_name */
+/* Reads and prints a symbolic link target via readlink(). */
 int cmd_myreadlink(int argc, char *const *argv);
 
-/* Built-in: mychmod mode file */
+/* Changes file permission bits using an octal mode via chmod(). */
 int cmd_mychmod(int argc, char *const *argv);
 
-/* Built-in: myumask mask */
+/* Displays or updates the parent shell creation mask via umask(). */
 int cmd_myumask(int argc, char *const *argv);
 
-/* Built-in: myunlink file */
+/* Removes a directory entry via unlink(). */
 int cmd_myunlink(int argc, char *const *argv);
 
 #endif

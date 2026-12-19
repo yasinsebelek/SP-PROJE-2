@@ -1,3 +1,6 @@
+/*
+ * shell_builtins.c - Parent-process implementations of cd and exit.
+ */
 #include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -5,6 +8,7 @@
 #include <unistd.h>
 #include "builtins.h"
 
+/* Changes working directory to argv[1] or $HOME via chdir(). */
 int cmd_cd(int argc, char *const *argv)
 {
     const char *target;
@@ -32,6 +36,7 @@ int cmd_cd(int argc, char *const *argv)
     return 0;
 }
 
+/* Requests clean shell loop termination via should_exit flag. */
 int cmd_exit(int argc, char *const *argv, int *should_exit)
 {
     (void)argv;

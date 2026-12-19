@@ -10,7 +10,9 @@ export LC_NUMERIC=C
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 MINISHELL="$PROJECT_DIR/minishell"
-OUT_REPORT="$PROJECT_DIR/experiment_results.txt"
+RESULTS_DIR="$SCRIPT_DIR/results"
+mkdir -p "$RESULTS_DIR"
+OUT_REPORT="$RESULTS_DIR/experiment_results.txt"
 
 TMPDIR_EXP="$(mktemp -d "${TMPDIR:-/tmp}/minishell_exp.XXXXXX")"
 UNREADABLE_DIRS=()

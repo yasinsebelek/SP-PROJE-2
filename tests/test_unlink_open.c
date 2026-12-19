@@ -1,3 +1,7 @@
+/*
+ * test_unlink_open.c - Demonstrates that an open FD remains readable after unlink()
+ * until the final close(), while the directory entry disappears immediately (ENOENT).
+ */
 #include <errno.h>
 #include <fcntl.h>
 #include <stdio.h>
@@ -6,15 +10,6 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
-/*
- * Demonstrates POSIX unlink() semantics while an open file descriptor exists (Section 4.5):
- *  1. Create a file, write known data, and keep an open file descriptor to it.
- *  2. Remove the directory entry with unlink() while the descriptor stays open.
- *  3. Verify the directory entry is gone (stat() fails with ENOENT).
- *  4. Verify the file remains accessible through the open descriptor (fstat() shows st_nlink == 0,
- *     lseek() + read() still returns the original data).
- *  5. Close the final descriptor, allowing the OS to release the inode and data blocks.
- */
 int main(int argc, char **argv)
 {
     if (argc != 2) {
@@ -44,14 +39,13 @@ int main(int argc, char **argv)
         written += (size_t)n;
     }
 
-    /* Remove the file name from the directory while fd remains open. */
     if (unlink(path) == -1) {
         perror("unlink");
         close(fd);
         return 1;
     }
 
-    /* 1. Confirm the name no longer exists in the directory. */
+    /* Verify directory entry is gone while open FD still references inode (st_nlink == 0). */
     struct stat path_st;
     if (stat(path, &path_st) == 0 || errno != ENOENT) {
         fprintf(stderr, "FAIL: directory entry still exists after unlink()\n");
@@ -59,7 +53,6 @@ int main(int argc, char **argv)
         return 1;
     }
 
-    /* 2. Confirm the open descriptor still refers to the unlinked inode (st_nlink == 0). */
     struct stat fd_st;
     if (fstat(fd, &fd_st) == -1) {
         perror("fstat");
@@ -73,7 +66,6 @@ int main(int argc, char **argv)
         return 1;
     }
 
-    /* 3. Rewind and read the data through the open file descriptor. */
     if (lseek(fd, 0, SEEK_SET) == -1) {
         perror("lseek");
         close(fd);
@@ -102,7 +94,6 @@ int main(int argc, char **argv)
         return 1;
     }
 
-    /* 4. Final close() releases the inode and its data blocks. */
     if (close(fd) == -1) {
         perror("close");
         return 1;

@@ -1,3 +1,6 @@
+/*
+ * redirection.c - Redirection token extraction, open()/dup2()/close() engine, and parent FD backup.
+ */
 #include <ctype.h>
 #include <errno.h>
 #include <fcntl.h>
@@ -25,13 +28,7 @@ static int is_redir_token(const Token *t)
     return t->type != TOK_WORD;
 }
 
-/*
- * Checks if str is a valid non-negative integer file descriptor.
- * Returns:
- *   1  : valid fd stored in *out_fd
- *   0  : empty or contains non-digit characters
- *  -1  : integer overflow (> INT_MAX)
- */
+/* Parses a non-negative integer FD; returns 1 if valid, 0 if non-numeric, -1 on overflow. */
 static int parse_fd_number(const char *str, int *out_fd)
 {
     long val = 0;
@@ -65,6 +62,7 @@ static void cleanup_partial(char **argv, int argc,
     free_redirections(redirs, redir_count);
 }
 
+/* Separates <, >, >>, 2>, 2>&1, and N> operators from argv and validates syntax. */
 int extract_redirections(const Token *tokens, int token_count,
                          char **argv, int max_args, int *argc_out,
                          Redirection *redirs, int max_redirs, int *redir_count_out)
@@ -80,7 +78,6 @@ int extract_redirections(const Token *tokens, int token_count,
         int has_explicit_fd = 0;
         int src_fd = STDOUT_FILENO;
 
-        /* Unquoted numeric token directly preceding an operator sets src_fd (e.g., 2>, 9>, 2>&1). */
         if (i + 1 < token_count &&
             is_redir_token(&tokens[i + 1]) &&
             !tokens[i + 1].space_before &&
@@ -199,6 +196,7 @@ int extract_redirections(const Token *tokens, int token_count,
     return argc;
 }
 
+/* Applies redirections sequentially from left to right via open(), dup2(), and close(). */
 int apply_redirections(const Redirection *redirs, int count)
 {
     for (int i = 0; i < count; i++) {
@@ -236,7 +234,7 @@ int apply_redirections(const Redirection *redirs, int count)
                 return -1;
             }
 
-            /* Avoid closing the target fd when open() already returned it (e.g., 3>). */
+            /* Do not close the descriptor if open() already returned target src_fd (e.g., 3>). */
             if (fd != r->src_fd) {
                 if (close(fd) == -1) {
                     perror("minishell: close");
@@ -259,6 +257,7 @@ static int already_saved(const SavedFd *saved, int saved_count, int orig_fd)
     return 0;
 }
 
+/* Backs up parent FDs at >= 64 (F_DUPFD) so redirected shell built-ins can be restored. */
 int save_redirection_fds(const Redirection *redirs, int count,
                          SavedFd *saved, int max_saved)
 {
@@ -278,7 +277,6 @@ int save_redirection_fds(const Redirection *redirs, int count,
             return -1;
         }
 
-        /* Place backup FD above typical user FD numbers (e.g., 3..9) when possible. */
         backup_fd = fcntl(orig_fd, F_DUPFD, 64);
         if (backup_fd == -1 && errno != EBADF) {
             backup_fd = dup(orig_fd);
@@ -306,6 +304,7 @@ int save_redirection_fds(const Redirection *redirs, int count,
     return saved_count;
 }
 
+/* Restores backed-up parent FDs and closes descriptors that were previously closed. */
 void restore_redirection_fds(SavedFd *saved, int saved_count)
 {
     fflush(stdout);
@@ -323,6 +322,7 @@ void restore_redirection_fds(SavedFd *saved, int saved_count)
     }
 }
 
+/* Releases heap-allocated filenames in redirs. */
 void free_redirections(Redirection *redirs, int count)
 {
     for (int i = 0; i < count; i++) {

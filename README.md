@@ -103,8 +103,9 @@ SP-PROJE-2/
     ├── test_suite.sh               # Automated test suite (10 mandatory + 3 bonus tests)
     ├── test_unlink_open.c          # Standalone open-FD survival after unlink() test
     ├── run_experiments.sh          # Automated E1–E4 experimental measurement runner
-    ├── testdata/                   # Optional test fixtures
-    └── expected/                   # Optional expected outputs
+    ├── results/                    # Generated experiment_results.txt output
+    ├── testdata/                   # Test fixture inputs
+    └── expected/                   # Expected reference outputs
 ```
 
 ---
@@ -236,7 +237,7 @@ chmod +x tests/test_suite.sh
 ```
 
 ### 2. Experimental Runner (`tests/run_experiments.sh`)
-Executes all four academic experiments (**E1–E4**) under controlled conditions, captures hardware/OS/filesystem metadata, runs 3 repetitions per measurement via `/usr/bin/time -p` (recording `real`, `user`, `sys`, and means), verifies every benchmark output with `cmp`, and writes all tables to `experiment_results.txt`:
+Executes all four academic experiments (**E1–E4**) under controlled conditions, captures hardware/OS/filesystem metadata, runs 3 repetitions per measurement via `bash` `time` (1 ms resolution, recording `real`, `user`, `sys`, and means), verifies every benchmark output with `cmp`, and writes all tables to `tests/results/experiment_results.txt`:
 
 - **E1 (RQ1 & H4):** Redirection order targets and file contents
 - **E2 (RQ2):** `mydu` scaling across varying file counts (`200`–`5,000`), depths (`5`–`100`), and permission errors
@@ -246,7 +247,7 @@ Executes all four academic experiments (**E1–E4**) under controlled conditions
 ```bash
 chmod +x tests/run_experiments.sh
 ./tests/run_experiments.sh
-cat experiment_results.txt
+cat tests/results/experiment_results.txt
 ```
 
 ---

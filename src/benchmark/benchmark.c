@@ -1,3 +1,6 @@
+/*
+ * benchmark.c - Four-method POSIX and C stdio file copy benchmark (mycat_bench).
+ */
 #include <errno.h>
 #include <fcntl.h>
 #include <stdio.h>
@@ -7,10 +10,7 @@
 #include <unistd.h>
 #include "benchmark.h"
 
-/* ============================================================================
- * Helpers: Same-file Protection, Safe Recreation, and Byte-by-Byte Verification
- * ============================================================================ */
-
+/* Rejects copying a file onto itself by comparing (st_dev, st_ino). */
 static int ensure_separate_files(const char *src, const char *dst)
 {
     struct stat st_src;
@@ -36,7 +36,6 @@ static int ensure_separate_files(const char *src, const char *dst)
     return 0;
 }
 
-/* Removes any leftover target file from previous runs before recreating it. */
 static int remove_leftover_target(const char *dst)
 {
     if (unlink(dst) == -1 && errno != ENOENT) {
@@ -46,6 +45,7 @@ static int remove_leftover_target(const char *dst)
     return 0;
 }
 
+/* Handles short writes by looping until all len bytes are written to fd. */
 static int write_all_fd(int fd, const unsigned char *buf, size_t len, const char *dst)
 {
     size_t written = 0;
@@ -66,10 +66,7 @@ static int write_all_fd(int fd, const unsigned char *buf, size_t len, const char
     return 0;
 }
 
-/* ============================================================================
- * Method A: Byte-level system calls — read(fd, &c, 1) and write(fd, &c, 1)
- * ============================================================================ */
-
+/* Method A: byte-level system calls read(fd, &c, 1) and write(fd, &c, 1). */
 static int copy_sys_byte(const char *src, const char *dst)
 {
     if (ensure_separate_files(src, dst) == -1 || remove_leftover_target(dst) == -1) {
@@ -120,10 +117,7 @@ static int copy_sys_byte(const char *src, const char *dst)
     return status;
 }
 
-/* ============================================================================
- * Method B: Buffered system calls — read()/write() with buf_size
- * ============================================================================ */
-
+/* Method B: buffered system calls read()/write() with configurable buf_size. */
 static int copy_sys_buf(const char *src, const char *dst, size_t buf_size)
 {
     if (ensure_separate_files(src, dst) == -1 || remove_leftover_target(dst) == -1) {
@@ -183,10 +177,7 @@ static int copy_sys_buf(const char *src, const char *dst, size_t buf_size)
     return status;
 }
 
-/* ============================================================================
- * Method C: Character-level stdio — fgetc()/fputc() (read value stored in int)
- * ============================================================================ */
-
+/* Method C: character-level stdio fgetc()/fputc() using int to handle EOF safely. */
 static int copy_stdio_char(const char *src, const char *dst)
 {
     if (ensure_separate_files(src, dst) == -1 || remove_leftover_target(dst) == -1) {
@@ -207,7 +198,7 @@ static int copy_stdio_char(const char *src, const char *dst)
     }
 
     int status = 0;
-    int ch; /* Must be int so EOF (-1) is distinguished from byte 0xFF. */
+    int ch;
 
     while ((ch = fgetc(in)) != EOF) {
         if (fputc(ch, out) == EOF) {
@@ -240,10 +231,7 @@ static int copy_stdio_char(const char *src, const char *dst)
     return status;
 }
 
-/* ============================================================================
- * Method D: Buffered stdio — fread()/fwrite() with buf_size
- * ============================================================================ */
-
+/* Method D: buffered stdio fread()/fwrite() with configurable buf_size. */
 static int copy_stdio_buf(const char *src, const char *dst, size_t buf_size)
 {
     if (ensure_separate_files(src, dst) == -1 || remove_leftover_target(dst) == -1) {
@@ -311,10 +299,7 @@ static int copy_stdio_buf(const char *src, const char *dst, size_t buf_size)
     return status;
 }
 
-/* ============================================================================
- * Byte-for-Byte Output Verification
- * ============================================================================ */
-
+/* Verifies that dst matches src in both file size and byte-for-byte content. */
 static int verify_files_identical(const char *src, const char *dst)
 {
     struct stat st_src;
@@ -371,14 +356,6 @@ static int verify_files_identical(const char *src, const char *dst)
     fclose(fb);
     return match;
 }
-
-/* ============================================================================
- * CLI Dispatch:
- *   1) mycat_bench source target_prefix
- *      Runs all 4 methods (10 configurations) to separate targets and verifies each.
- *   2) mycat_bench -m <sys_byte|sys_buf|stdio_char|stdio_buf> [-b <bytes>] [-v] source target
- *      Runs a single method (ideal for external timing with `time` / `/usr/bin/time`).
- * ============================================================================ */
 
 static int parse_buf_size(const char *str, size_t *out_size)
 {
@@ -492,6 +469,7 @@ static int run_all_methods(const char *src, const char *target_prefix)
     return all_ok ? 0 : 1;
 }
 
+/* Entry point for mycat_bench: runs all 4 methods or a single -m method for timing. */
 int cmd_mycat_bench(int argc, char *const *argv)
 {
     if (argc == 3 && argv[1][0] != '-') {

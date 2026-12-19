@@ -1,3 +1,6 @@
+/*
+ * history.c - In-memory command history and POSIX termios arrow-key line editor.
+ */
 #include <ctype.h>
 #include <errno.h>
 #include <stdio.h>
@@ -8,10 +11,6 @@
 #include "history.h"
 
 #define INITIAL_EDIT_CAPACITY 1024
-
-/* ============================================================================
- * Session Command History Storage
- * ============================================================================ */
 
 static char **g_history = NULL;
 static size_t g_history_count = 0;
@@ -39,13 +38,13 @@ static int is_blank_line(const char *line)
     return 1;
 }
 
+/* Stores a non-empty command in history while skipping immediate duplicates. */
 void history_add(const char *line)
 {
     if (line == NULL || is_blank_line(line)) {
         return;
     }
 
-    /* Avoid storing identical consecutive entries. */
     if (g_history_count > 0 && strcmp(g_history[g_history_count - 1], line) == 0) {
         return;
     }
@@ -69,6 +68,7 @@ void history_add(const char *line)
     g_history[g_history_count++] = copy;
 }
 
+/* Releases all allocated history strings and resets counters. */
 void history_free(void)
 {
     for (size_t i = 0; i < g_history_count; i++) {
@@ -80,6 +80,7 @@ void history_free(void)
     g_history_capacity = 0;
 }
 
+/* Built-in history command: prints numbered entries or clears with -c. */
 int cmd_history(int argc, char *const *argv)
 {
     if (argc == 2 && strcmp(argv[1], "-c") == 0) {
@@ -98,14 +99,11 @@ int cmd_history(int argc, char *const *argv)
     return 0;
 }
 
-/* ============================================================================
- * Interactive POSIX termios Line Editor (Up/Down History, Left/Right, Backspace)
- * ============================================================================ */
-
 static struct termios g_orig_termios;
 static int g_raw_mode_active = 0;
 static int g_atexit_registered = 0;
 
+/* Restores original terminal attributes using TCSADRAIN to preserve unread input. */
 static void restore_terminal_mode(void)
 {
     if (g_raw_mode_active) {
@@ -114,6 +112,7 @@ static void restore_terminal_mode(void)
     }
 }
 
+/* Temporarily disables canonical mode, echo, and ISIG while editing a single line. */
 static int enable_raw_mode(void)
 {
     if (tcgetattr(STDIN_FILENO, &g_orig_termios) == -1) {
@@ -126,7 +125,7 @@ static int enable_raw_mode(void)
     }
 
     struct termios raw = g_orig_termios;
-    /* Disable canonical line buffering, echo, and ISIG while editing so arrow keys and Ctrl+C work cleanly. */
+
     raw.c_lflag &= (tcflag_t)~(ICANON | ECHO | ISIG);
     raw.c_cc[VMIN] = 1;
     raw.c_cc[VTIME] = 0;
@@ -161,9 +160,10 @@ static int ensure_edit_capacity(char **buf, size_t *cap, size_t needed)
     return 0;
 }
 
+/* Redraws the prompt, buffer text, and cursor position on the current terminal line. */
 static void redraw_line(const char *prompt, const char *buf, size_t len, size_t cursor)
 {
-    /* Return to column 0, clear entire line, print prompt + buffer, reposition cursor. */
+
     printf("\r\033[2K%s%s", prompt, buf);
     if (cursor < len) {
         printf("\033[%zuD", len - cursor);
@@ -183,6 +183,7 @@ static int replace_buffer(char **buf, size_t *cap, size_t *len, size_t *cursor, 
     return 0;
 }
 
+/* Interactive line reader supporting Up/Down history, Left/Right, Backspace, Ctrl+C/D. */
 int read_interactive_line(const char *prompt, char **out_line)
 {
     *out_line = NULL;
@@ -202,7 +203,6 @@ int read_interactive_line(const char *prompt, char **out_line)
         return -1;
     }
 
-    /* hist_index == g_history_count means editing the new (unsaved) draft line. */
     size_t hist_index = g_history_count;
     char *saved_draft = NULL;
 
@@ -230,7 +230,7 @@ int read_interactive_line(const char *prompt, char **out_line)
             break;
         }
 
-        if (c == 4) { /* Ctrl+D */
+        if (c == 4) {
             if (len == 0) {
                 printf("\n");
                 fflush(stdout);
@@ -240,7 +240,7 @@ int read_interactive_line(const char *prompt, char **out_line)
             continue;
         }
 
-        if (c == 3) { /* Ctrl+C: cancel current line cleanly and return empty line */
+        if (c == 3) {
             printf("^C\n");
             fflush(stdout);
             buf[0] = '\0';
@@ -249,7 +249,7 @@ int read_interactive_line(const char *prompt, char **out_line)
             break;
         }
 
-        if (c == 127 || c == '\b') { /* Backspace */
+        if (c == 127 || c == '\b') {
             if (cursor > 0) {
                 memmove(buf + cursor - 1, buf + cursor, len - cursor + 1);
                 cursor--;
@@ -259,14 +259,14 @@ int read_interactive_line(const char *prompt, char **out_line)
             continue;
         }
 
-        if (c == 27) { /* Escape sequence (Arrow keys: ESC [ A/B/C/D) */
+        if (c == 27) {
             unsigned char seq[2];
             if (read(STDIN_FILENO, &seq[0], 1) != 1 || read(STDIN_FILENO, &seq[1], 1) != 1) {
                 continue;
             }
 
             if (seq[0] == '[') {
-                if (seq[1] == 'A') { /* Up Arrow: older history entry */
+                if (seq[1] == 'A') {
                     if (g_history_count > 0 && hist_index > 0) {
                         if (hist_index == g_history_count) {
                             free(saved_draft);
@@ -279,7 +279,7 @@ int read_interactive_line(const char *prompt, char **out_line)
                         }
                         redraw_line(prompt, buf, len, cursor);
                     }
-                } else if (seq[1] == 'B') { /* Down Arrow: newer history entry or draft */
+                } else if (seq[1] == 'B') {
                     if (hist_index < g_history_count) {
                         hist_index++;
                         const char *target = (hist_index == g_history_count)
@@ -291,19 +291,19 @@ int read_interactive_line(const char *prompt, char **out_line)
                         }
                         redraw_line(prompt, buf, len, cursor);
                     }
-                } else if (seq[1] == 'C') { /* Right Arrow */
+                } else if (seq[1] == 'C') {
                     if (cursor < len) {
                         cursor++;
                         printf("\033[C");
                         fflush(stdout);
                     }
-                } else if (seq[1] == 'D') { /* Left Arrow */
+                } else if (seq[1] == 'D') {
                     if (cursor > 0) {
                         cursor--;
                         printf("\033[D");
                         fflush(stdout);
                     }
-                } else if (seq[1] == '3') { /* Delete key: ESC [ 3 ~ */
+                } else if (seq[1] == '3') {
                     unsigned char tilde;
                     if (read(STDIN_FILENO, &tilde, 1) == 1 && tilde == '~' && cursor < len) {
                         memmove(buf + cursor, buf + cursor + 1, len - cursor);
