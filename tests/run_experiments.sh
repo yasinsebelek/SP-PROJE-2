@@ -5,6 +5,7 @@
 # Outputs all measured tables and environment details to ./experiment_results.txt
 
 set -u
+export LC_NUMERIC=C
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
@@ -29,36 +30,27 @@ echo "Building minishell..."
 make -C "$PROJECT_DIR" clean >/dev/null
 make -C "$PROJECT_DIR" all
 
-# Choose timing command: prefer /usr/bin/time -p, fallback to bash time -p
-if [[ -x /usr/bin/time ]]; then
-    TIME_MODE="external"
-    TIME_DESC="/usr/bin/time -p (measures full process wall/user/sys time including write, fflush, and close)"
-else
-    TIME_MODE="bash"
-    TIME_DESC="bash builtin time -p (measures full process wall/user/sys time including write, fflush, and close)"
-fi
+# Use bash builtin `time` with 3-decimal (1 ms) precision so fast buffered copies
+# (e.g., 8 KiB / 64 KiB and fread/fwrite) show real millisecond values instead of 0.00.
+TIME_DESC="bash builtin time with TIMEFORMAT='real %3R / user %3U / sys %3S' (1 ms resolution; covers process launch, copy, explicit fflush(), and fclose()/close())"
 
-# Runs a minishell command string and prints "real user sys" (in seconds)
+# Runs a minishell command string and prints "real user sys" (in seconds, 3 decimals)
 measure_minishell_cmd() {
     local cmd_str="$1"
     local work_dir="$2"
     local time_out="$TMPDIR_EXP/time_capture.txt"
 
-    if [[ "$TIME_MODE" == "external" ]]; then
-        (cd "$work_dir" && /usr/bin/time -p "$MINISHELL" <<<"$cmd_str" >/dev/null 2>"$time_out")
-    else
-        (
-            cd "$work_dir"
-            TIMEFORMAT=$'real %3R\nuser %3U\nsys %3S'
-            { time "$MINISHELL" <<<"$cmd_str" >/dev/null; } 2>"$time_out"
-        )
-    fi
+    (
+        cd "$work_dir"
+        TIMEFORMAT=$'real %3R\nuser %3U\nsys %3S'
+        { time "$MINISHELL" <<<"$cmd_str" >/dev/null; } 2>"$time_out"
+    )
 
     local r u s
     r="$(awk '/^real/{print $2}' "$time_out" | tail -n 1)"
     u="$(awk '/^user/{print $2}' "$time_out" | tail -n 1)"
     s="$(awk '/^sys/{print $2}' "$time_out" | tail -n 1)"
-    echo "${r:-0.00} ${u:-0.00} ${s:-0.00}"
+    echo "${r:-0.000} ${u:-0.000} ${s:-0.000}"
 }
 
 calc_mean3() {
@@ -87,6 +79,7 @@ calc_mean3() {
     echo "Compiler    : $(gcc --version | head -n 1)"
     echo "Filesystem  : $(df -T "$TMPDIR_EXP" 2>/dev/null | tail -n 1 || df -h "$TMPDIR_EXP" | tail -n 1)"
     echo "Timing Tool : $TIME_DESC"
+    echo "LC_NUMERIC  : C (dot decimal separator)"
     echo ""
 } > "$OUT_REPORT"
 
