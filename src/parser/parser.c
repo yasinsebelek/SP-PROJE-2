@@ -34,8 +34,14 @@ static CommandType classify_command(const char *name)
     if (strcmp(name, "myumask") == 0) {
         return CMD_MYUMASK;
     }
+    if (strcmp(name, "history") == 0) {
+        return CMD_HISTORY;
+    }
 
     /* Project built-ins (Child Process) */
+    if (strcmp(name, "man") == 0) {
+        return CMD_MAN;
+    }
     if (strcmp(name, "myls") == 0) {
         return CMD_MYLS;
     }

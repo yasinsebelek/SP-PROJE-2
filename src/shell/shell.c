@@ -3,14 +3,15 @@
 #include <string.h>
 #include <unistd.h>
 #include "shell.h"
+#include "history.h"
 #include "parser.h"
 #include "executor.h"
 
 #define INITIAL_LINE_CAPACITY 1024
 
 /*
- * Reads a full line from stdin, starting with INITIAL_LINE_CAPACITY (1024 bytes)
- * and doubling capacity with realloc() whenever the line is longer.
+ * Reads a full line from non-interactive stdin (pipe/file), starting at
+ * INITIAL_LINE_CAPACITY (1024 bytes) and doubling with realloc() if needed.
  * Returns:
  *   1  : line read successfully (caller must free *out_line)
  *   0  : EOF reached with no characters read (*out_line is NULL)
@@ -64,6 +65,14 @@ static int read_input_line(char **out_line)
     return 1;
 }
 
+static int read_next_line(int interactive, const char *prompt, char **out_line)
+{
+    if (interactive) {
+        return read_interactive_line(prompt, out_line);
+    }
+    return read_input_line(out_line);
+}
+
 static int append_continuation_line(char **command, const char *line)
 {
     size_t cmd_len = strlen(*command);
@@ -88,16 +97,8 @@ void shell_run(void)
     while (1) {
         char *command = NULL;
 
-        if (interactive) {
-            printf("minishell> ");
-            fflush(stdout);
-        }
-
-        int input_status = read_input_line(&command);
+        int input_status = read_next_line(interactive, "minishell> ", &command);
         if (input_status == 0) {
-            if (interactive) {
-                printf("\n");
-            }
             break;
         }
         if (input_status == -1) {
@@ -109,15 +110,11 @@ void shell_run(void)
         while (argc == -2) {
             char *next_line = NULL;
 
-            if (interactive) {
-                printf("> ");
-                fflush(stdout);
-            }
-
-            input_status = read_input_line(&next_line);
+            input_status = read_next_line(interactive, "> ", &next_line);
             if (input_status == 0) {
                 fprintf(stderr, "minishell: syntax error: unclosed quote\n");
                 free(command);
+                history_free();
                 return;
             }
             if (input_status == -1) {
@@ -135,6 +132,7 @@ void shell_run(void)
             argc = parse_command(command, &cmd);
         }
 
+        history_add(command);
         free(command);
 
         if (argc <= 0) {
@@ -148,4 +146,6 @@ void shell_run(void)
             break;
         }
     }
+
+    history_free();
 }

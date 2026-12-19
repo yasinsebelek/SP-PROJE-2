@@ -11,7 +11,9 @@ typedef enum {
     CMD_CD,
     CMD_EXIT,
     CMD_MYUMASK,
+    CMD_HISTORY,
     /* Project built-ins (executed in Child Process) */
+    CMD_MAN,
     CMD_MYLS,
     CMD_MYDU,
     CMD_MYLINK,

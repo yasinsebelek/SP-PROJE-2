@@ -1,5 +1,7 @@
 #include <stdio.h>
 #include "builtins.h"
+#include "history.h"
+#include "manual.h"
 #include "dir_manager.h"
 #include "file_ops.h"
 #include "benchmark.h"
@@ -8,12 +10,14 @@ int is_shell_builtin(CommandType type)
 {
     return type == CMD_CD ||
            type == CMD_EXIT ||
-           type == CMD_MYUMASK;
+           type == CMD_MYUMASK ||
+           type == CMD_HISTORY;
 }
 
 int is_project_builtin(CommandType type)
 {
-    return type == CMD_MYLS ||
+    return type == CMD_MAN ||
+           type == CMD_MYLS ||
            type == CMD_MYDU ||
            type == CMD_MYLINK ||
            type == CMD_MYSYMLINK ||
@@ -32,6 +36,8 @@ int run_shell_builtin(const Command *cmd, int *should_exit)
         return cmd_exit(cmd->argc, cmd->argv, should_exit);
     case CMD_MYUMASK:
         return cmd_myumask(cmd->argc, cmd->argv);
+    case CMD_HISTORY:
+        return cmd_history(cmd->argc, cmd->argv);
     default:
         fprintf(stderr, "minishell: internal error: unknown shell built-in\n");
         return 1;
@@ -41,6 +47,8 @@ int run_shell_builtin(const Command *cmd, int *should_exit)
 int run_project_builtin(const Command *cmd)
 {
     switch (cmd->type) {
+    case CMD_MAN:
+        return cmd_man(cmd->argc, cmd->argv);
     case CMD_MYLS:
         return cmd_myls(cmd->argc, cmd->argv);
     case CMD_MYDU:

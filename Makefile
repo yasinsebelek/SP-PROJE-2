@@ -4,12 +4,14 @@ CFLAGS = -Wall -Wextra -Wpedantic -Iinclude
 TARGET = minishell
 SOURCES = src/main.c \
           src/shell/shell.c \
+          src/shell/history.c \
           src/parser/tokenizer.c \
           src/parser/parser.c \
           src/executor/executor.c \
           src/executor/redirection.c \
           src/builtins/builtins.c \
           src/builtins/shell_builtins.c \
+          src/builtins/manual.c \
           src/builtins/dir_manager.c \
           src/builtins/file_ops.c \
           src/benchmark/benchmark.c

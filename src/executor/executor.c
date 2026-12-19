@@ -95,7 +95,11 @@ static void execute_external(const Command *cmd)
         }
 
         execvp(cmd->argv[0], (char *const *)cmd->argv);
-        fprintf(stderr, "minishell: %s: %s\n", cmd->argv[0], strerror(errno));
+        if (errno == ENOENT && strchr(cmd->argv[0], '/') == NULL) {
+            fprintf(stderr, "minishell: %s: command not found\n", cmd->argv[0]);
+        } else {
+            fprintf(stderr, "minishell: %s: %s\n", cmd->argv[0], strerror(errno));
+        }
         _exit(errno == EACCES ? 126 : 127);
     }
 
