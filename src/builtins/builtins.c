@@ -1,0 +1,64 @@
+#include <stdio.h>
+#include "builtins.h"
+#include "dir_manager.h"
+#include "file_ops.h"
+#include "benchmark.h"
+
+int is_shell_builtin(CommandType type)
+{
+    return type == CMD_CD ||
+           type == CMD_EXIT ||
+           type == CMD_MYUMASK;
+}
+
+int is_project_builtin(CommandType type)
+{
+    return type == CMD_MYLS ||
+           type == CMD_MYDU ||
+           type == CMD_MYLINK ||
+           type == CMD_MYSYMLINK ||
+           type == CMD_MYREADLINK ||
+           type == CMD_MYCHMOD ||
+           type == CMD_MYUNLINK ||
+           type == CMD_MYCAT_BENCH;
+}
+
+int run_shell_builtin(const Command *cmd, int *should_exit)
+{
+    switch (cmd->type) {
+    case CMD_CD:
+        return cmd_cd(cmd->argc, cmd->argv);
+    case CMD_EXIT:
+        return cmd_exit(cmd->argc, cmd->argv, should_exit);
+    case CMD_MYUMASK:
+        return cmd_myumask(cmd->argc, cmd->argv);
+    default:
+        fprintf(stderr, "minishell: internal error: unknown shell built-in\n");
+        return 1;
+    }
+}
+
+int run_project_builtin(const Command *cmd)
+{
+    switch (cmd->type) {
+    case CMD_MYLS:
+        return cmd_myls(cmd->argc, cmd->argv);
+    case CMD_MYDU:
+        return cmd_mydu(cmd->argc, cmd->argv);
+    case CMD_MYLINK:
+        return cmd_mylink(cmd->argc, cmd->argv);
+    case CMD_MYSYMLINK:
+        return cmd_mysymlink(cmd->argc, cmd->argv);
+    case CMD_MYREADLINK:
+        return cmd_myreadlink(cmd->argc, cmd->argv);
+    case CMD_MYCHMOD:
+        return cmd_mychmod(cmd->argc, cmd->argv);
+    case CMD_MYUNLINK:
+        return cmd_myunlink(cmd->argc, cmd->argv);
+    case CMD_MYCAT_BENCH:
+        return cmd_mycat_bench(cmd->argc, cmd->argv);
+    default:
+        fprintf(stderr, "minishell: internal error: unknown project built-in\n");
+        return 1;
+    }
+}
