@@ -1,0 +1,74 @@
+========================================================================
+  SYSTEM PROGRAMMING PROJECT 2 — EXPERIMENTAL RESULTS (E1 - E4)
+========================================================================
+Date: Sat Dec 19 01:13:02 PM +03 2026
+
+--- Experimental Environment ---
+OS / Kernel : Linux yasin-linux 7.0.0-48-generic #48-Ubuntu SMP PREEMPT_DYNAMIC Wed Dec  2 13:43:35 UTC 2026 aarch64 GNU/Linux
+PRETTY_NAME="Ubuntu 26.04.1 LTS"
+VERSION="26.04.1 LTS (Resolute Raccoon)"
+Architecture:                            aarch64
+CPU(s):                                  4
+Model name:                              -
+NUMA node0 CPU(s):                       0-3
+Memory      : 3.3Gi
+Compiler    : gcc (Ubuntu 15.2.0-16ubuntu1) 15.2.0
+Filesystem  : tmpfs          tmpfs   1730904     8   1730896   1% /tmp
+Timing Tool : bash builtin time with TIMEFORMAT='real %3R / user %3U / sys %3S' (1 ms resolution; covers process launch, copy, explicit fflush(), and fclose()/close())
+LC_NUMERIC  : C (dot decimal separator)
+
+========================================================================
+  EXPERIMENT E1 — Redirection Order (RQ1 & H4)
+========================================================================
+Command                              | Terminal stdout | Terminal stderr | File contents
+--------------------------------------------------------------------------------------------------------
+./e1_prog.sh > out.txt 2>&1          |                 |                 | STDOUT_DATA STDERR_DATA
+./e1_prog.sh 2>&1 > out.txt          | STDERR_DATA     |                 | STDOUT_DATA
+./e1_prog.sh > out.txt               |                 | STDERR_DATA     | STDOUT_DATA
+./e1_prog.sh 2> err.txt              | STDOUT_DATA     |                 | STDERR_DATA
+cmd 3> fd3.txt                       |                 |                 | FD3_OK
+cmd 9> fd9.txt                       |                 |                 | FD9_OK
+
+========================================================================
+  EXPERIMENT E2 — Directory Traversal Behaviour (RQ2, 3 runs each)
+========================================================================
+Scenario                 |  Files |   Dirs | Errors |   Real1 |   Real2 |   Real3 | Mean(s) | User(s) |  Sys(s)
+------------------------------------------------------------------------------------------------------------------------
+200 files, depth 5       |    200 |      5 |      0 |   0.001 |   0.001 |   0.001 |   0.001 |   0.000 |   0.000
+1000 files, depth 10     |   1000 |     10 |      0 |   0.001 |   0.001 |   0.001 |   0.001 |   0.001 |   0.000
+5000 files, depth 20     |   5000 |     20 |      0 |   0.004 |   0.004 |   0.004 |   0.004 |   0.001 |   0.002
+5000 files, depth 100    |   5000 |    100 |      0 |   0.007 |   0.007 |   0.007 |   0.007 |   0.001 |   0.005
+1000 files + 2 perm err  |   1000 |     12 |      2 |   0.001 |   0.001 |   0.001 |   0.001 |   0.001 |   0.000
+
+========================================================================
+  EXPERIMENT E3 — Hard-Link Inode Tracking Effect (RQ3 & H3)
+========================================================================
+Expected true logical size for both trees: 10 files x 10,240 bytes = 102,400 bytes (100.00 KiB)
+
+[Tree A: No hard links (10 entries)]
+  mydu    : Total logical size: 102400 bytes (100.00 KiB) Files: 10, Directories: 2, Errors: 0 (hard-link tracking: enabled) 
+  mydu -n : Total logical size: 102400 bytes (100.00 KiB) Files: 10, Directories: 2, Errors: 0 (hard-link tracking: disabled) 
+
+[Tree B: With hard links (10 original files + 30 hard links = 40 entries)]
+  mydu    : Total logical size: 102400 bytes (100.00 KiB) Files: 10, Directories: 3, Errors: 0 (hard-link tracking: enabled) 
+  mydu -n : Total logical size: 409600 bytes (400.00 KiB) Files: 40, Directories: 3, Errors: 0 (hard-link tracking: disabled) 
+
+========================================================================
+  EXPERIMENT E4 — Copy Performance Benchmark (RQ4, H1, H2)
+========================================================================
+Source file size: 20971520 bytes (20.00 MiB)
+Measurement covers: process launch + copy + explicit fflush() + fclose()/close()
+
+Method / Buffer          |  Real 1 |  Real 2 |  Real 3 | RealMean | UserMean |  SysMean | Verify
+--------------------------------------------------------------------------------------------------------
+read/write - 1 byte      |   8.300 |   8.406 |   8.958 |    8.555 |    1.546 |    7.008 | PASS
+read/write - 128 B       |   0.072 |   0.081 |   0.076 |    0.076 |    0.010 |    0.067 | PASS
+read/write - 1 KiB       |   0.014 |   0.014 |   0.014 |    0.014 |    0.002 |    0.012 | PASS
+read/write - 8 KiB       |   0.007 |   0.006 |   0.006 |    0.006 |    0.001 |    0.006 | PASS
+read/write - 64 KiB      |   0.006 |   0.005 |   0.005 |    0.005 |    0.000 |    0.005 | PASS
+fgetc/fputc - char       |   0.076 |   0.078 |   0.078 |    0.077 |    0.073 |    0.004 | PASS
+fread/fwrite - 128 B     |   0.009 |   0.009 |   0.009 |    0.009 |    0.003 |    0.006 | PASS
+fread/fwrite - 1 KiB     |   0.007 |   0.008 |   0.008 |    0.008 |    0.001 |    0.006 | PASS
+fread/fwrite - 8 KiB     |   0.006 |   0.007 |   0.006 |    0.006 |    0.002 |    0.005 | PASS
+fread/fwrite - 64 KiB    |   0.005 |   0.006 |   0.005 |    0.005 |    0.000 |    0.005 | PASS
+
